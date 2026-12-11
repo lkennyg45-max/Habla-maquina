@@ -1,0 +1,12 @@
+# Medios pesados: se guardan fuera de git
+*.mp4
+*.mov
+*.wav
+*.mp3
+*.m4a
+*.exr
+*.blend1
+04_VIDEO/**/frames/
+07_EXPORTACION/*
+!07_EXPORTACION/.gitkeep
+__pycache__/
