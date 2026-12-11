@@ -20,7 +20,7 @@
 ## Mapa de clips (se completa a medida que se renderizan)
 | Clip | Escena | Bloques voz | Duración | Estado | SFX sugeridos (segundo del clip) |
 |---|---|---|---|---|---|
-| EP01_E01_C01_gancho | 01 | N01–N04 | 12,0 s | ✅ render | 0,0 `SFX_02_ralenti_loop` · 4,0 `SFX_17_whoosh` + `SFX_05_turbina_giro_loop` · 6,7 `SFX_16_clic_gafas` · 9,0 `SFX_04_turbo_spool` · 10,0 `SFX_15_gulp_piston` · 10,3 `SFX_18_chillido_susto_piston` |
+| EP01_E01_C01_gancho | 01 | N01–N04 | 12,0 s | ✅ render 720p→1080p (+ versión 9:16 con paneo y previo con SFX) | 0,0 `SFX_02_ralenti_loop` · 4,0 `SFX_17_whoosh` + `SFX_05_turbina_giro_loop` · 6,7 `SFX_16_clic_gafas` · 9,0 `SFX_04_turbo_spool` · 10,0 `SFX_15_gulp_piston` · 10,3 `SFX_18_chillido_susto_piston` |
 | EP01_E01_C02_titulo | 01 | N05 | ~5 s | pendiente | `SFX_10_golpe_metalico_a` + `SFX_17_whoosh` |
 | EP01_E02_C01_ciclo4T | 02 | N06–N09 | ~40 s | pendiente | `SFX_06_flujo_aire`, `SFX_11_golpe_metalico_b` |
 | EP01_E02_C02_sombra | 02 | N10 | ~10 s | pendiente | — |
@@ -38,5 +38,6 @@
 - Inserta esos planos en V1 durante 1–2 s; el clip de animación sigue después.
 
 ## Shorts 9:16
-- Recorte central de 608×1080 escalado a 1080×1920. Los planos de personaje están compuestos para que el Turbo quede en el tercio central.
+- Clip 01 ya exportado en 9:16 con paneo de pistones a Turbo (`CROP_X='656+(990-656)*if(lt(t,4),0,if(gt(t,7.5),1,(1-cos(PI*(t-4)/3.5))/2))'`).
+- Regla general: recorte de 608×1080 escalado a 1080×1920. Los planos de personaje están compuestos para que el Turbo quede en el tercio central.
 - Candidatos: E01_C01 (presentación del Turbo), E03_C03 (pistón sale volando), E06_C01 (PSSSHHH).
