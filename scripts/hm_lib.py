@@ -1,0 +1,779 @@
+"""¡HABLA, MÁQUINA! — librería de producción para Blender (bpy 5.x).
+
+Contiene los materiales, la iluminación, el set industrial y los modelos
+DEFINITIVOS de los personajes. Todas las escenas importan este archivo, así
+el Turbo y los Pistones son siempre el mismo modelo (regla de continuidad).
+"""
+import math
+import bpy
+import bmesh
+from mathutils import Vector, Euler
+
+# ---------------------------------------------------------------------------
+# Paleta oficial (sRGB hex -> lineal)
+# ---------------------------------------------------------------------------
+PALETTE = {
+    "negro": "#0B0C0E",
+    "grafito": "#2A2D33",
+    "acero": "#8E959E",
+    "aluminio": "#C4C8CE",
+    "naranja": "#FF6A13",
+    "ambar": "#FFB020",
+    "azul_frio": "#3FA9F5",
+    "blanco_guante": "#F4F2EE",
+    "cuero": "#4A2E1F",
+}
+
+
+def hex_lin(h, a=1.0):
+    h = h.lstrip("#")
+    c = [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
+    lin = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in c]
+    return (*lin, a)
+
+
+# ---------------------------------------------------------------------------
+# Utilidades
+# ---------------------------------------------------------------------------
+def reset_scene():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    sc = bpy.context.scene
+    return sc
+
+
+def link(obj, parent=None):
+    if obj.name not in bpy.context.scene.collection.objects:
+        try:
+            bpy.context.scene.collection.objects.link(obj)
+        except RuntimeError:
+            pass
+    if parent is not None:
+        obj.parent = parent
+    return obj
+
+
+def mesh_obj(name, bm, mat=None, parent=None, smooth=True):
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    if smooth:
+        for p in me.polygons:
+            p.use_smooth = True
+    ob = bpy.data.objects.new(name, me)
+    if mat:
+        ob.data.materials.append(mat)
+    return link(ob, parent)
+
+
+def empty(name, loc=(0, 0, 0), parent=None):
+    e = bpy.data.objects.new(name, None)
+    e.empty_display_size = 0.2
+    e.location = loc
+    return link(e, parent)
+
+
+def add_bevel(ob, width=0.03, segments=3):
+    m = ob.modifiers.new("bevel", "BEVEL")
+    m.width = width
+    m.segments = segments
+    m.limit_method = "ANGLE"
+    return m
+
+
+def add_subsurf(ob, levels=2):
+    m = ob.modifiers.new("subsurf", "SUBSURF")
+    m.levels = levels
+    m.render_levels = levels
+    return m
+
+
+def cyl(name, r, depth, mat=None, parent=None, loc=(0, 0, 0), rot=(0, 0, 0), seg=48, bevel=0.0):
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=seg, radius1=r, radius2=r, depth=depth)
+    ob = mesh_obj(name, bm, mat, parent)
+    ob.location = loc
+    ob.rotation_euler = rot
+    if bevel:
+        add_bevel(ob, bevel, 3)
+    return ob
+
+
+def cone(name, r1, r2, depth, mat=None, parent=None, loc=(0, 0, 0), rot=(0, 0, 0), seg=48):
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=seg, radius1=r1, radius2=r2, depth=depth)
+    ob = mesh_obj(name, bm, mat, parent)
+    ob.location = loc
+    ob.rotation_euler = rot
+    return ob
+
+
+def sphere(name, r, mat=None, parent=None, loc=(0, 0, 0), scale=(1, 1, 1), seg=32):
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=seg // 2, radius=r)
+    ob = mesh_obj(name, bm, mat, parent)
+    ob.location = loc
+    ob.scale = scale
+    return ob
+
+
+def hemisphere(name, r, mat=None, parent=None, loc=(0, 0, 0), seg=32):
+    """Media esfera superior (z>=0) cerrada: se usa como párpado."""
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=seg // 2, radius=r)
+    kill = [v for v in bm.verts if v.co.z < -1e-4]
+    bmesh.ops.delete(bm, geom=kill, context="VERTS")
+    edges = [e for e in bm.edges if e.is_boundary]
+    bmesh.ops.edgeloop_fill(bm, edges=edges)
+    ob = mesh_obj(name, bm, mat, parent)
+    ob.location = loc
+    return ob
+
+
+def torus(name, R, r, mat=None, parent=None, loc=(0, 0, 0), rot=(0, 0, 0), seg=64, mseg=16, scale=(1, 1, 1)):
+    bm = bmesh.new()
+    verts = []
+    for i in range(seg):
+        a = 2 * math.pi * i / seg
+        ring = []
+        for j in range(mseg):
+            b = 2 * math.pi * j / mseg
+            x = (R + r * math.cos(b)) * math.cos(a)
+            y = (R + r * math.cos(b)) * math.sin(a)
+            z = r * math.sin(b)
+            ring.append(bm.verts.new((x, y, z)))
+        verts.append(ring)
+    for i in range(seg):
+        for j in range(mseg):
+            a = verts[i][j]
+            b = verts[(i + 1) % seg][j]
+            c = verts[(i + 1) % seg][(j + 1) % mseg]
+            d = verts[i][(j + 1) % mseg]
+            bm.faces.new((a, b, c, d))
+    ob = mesh_obj(name, bm, mat, parent)
+    ob.location = loc
+    ob.rotation_euler = rot
+    ob.scale = scale
+    return ob
+
+
+def box(name, size, mat=None, parent=None, loc=(0, 0, 0), rot=(0, 0, 0), bevel=0.0):
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    for v in bm.verts:
+        v.co.x *= size[0]
+        v.co.y *= size[1]
+        v.co.z *= size[2]
+    ob = mesh_obj(name, bm, mat, parent, smooth=False)
+    ob.location = loc
+    ob.rotation_euler = rot
+    if bevel:
+        add_bevel(ob, bevel, 3)
+        ob.data.polygons.foreach_set("use_smooth", [True] * len(ob.data.polygons))
+    return ob
+
+
+def tube_curve(name, pts, radius, mat=None, parent=None):
+    cu = bpy.data.curves.new(name, "CURVE")
+    cu.dimensions = "3D"
+    cu.bevel_depth = radius
+    cu.bevel_resolution = 6
+    cu.use_fill_caps = True
+    sp = cu.splines.new("NURBS")
+    sp.points.add(len(pts) - 1)
+    for p, co in zip(sp.points, pts):
+        p.co = (*co, 1.0)
+    sp.use_endpoint_u = True
+    sp.order_u = min(4, len(pts))
+    ob = bpy.data.objects.new(name, cu)
+    if mat:
+        ob.data.materials.append(mat)
+    return link(ob, parent)
+
+
+# ---------------------------------------------------------------------------
+# Materiales
+# ---------------------------------------------------------------------------
+def principled(name, color, metallic=0.0, rough=0.5, emission=None, estrength=0.0, coat=0.0, alpha=1.0):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    b = m.node_tree.nodes.get("Principled BSDF")
+    b.inputs["Base Color"].default_value = hex_lin(color) if isinstance(color, str) else color
+    b.inputs["Metallic"].default_value = metallic
+    b.inputs["Roughness"].default_value = rough
+    if coat:
+        b.inputs["Coat Weight"].default_value = coat
+        b.inputs["Coat Roughness"].default_value = 0.08
+    if emission:
+        b.inputs["Emission Color"].default_value = hex_lin(emission)
+        b.inputs["Emission Strength"].default_value = estrength
+    if alpha < 1.0:
+        b.inputs["Alpha"].default_value = alpha
+    return m
+
+
+def brushed(name, color, rough=0.28, scale=60.0, aniso_strength=0.25):
+    """Metal con microrayado procedural (ruido estirado en la rugosidad)."""
+    m = principled(name, color, metallic=1.0, rough=rough)
+    nt = m.node_tree
+    b = nt.nodes.get("Principled BSDF")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    mp = nt.nodes.new("ShaderNodeMapping")
+    mp.inputs["Scale"].default_value = (scale, scale * 0.04, scale)
+    nz = nt.nodes.new("ShaderNodeTexNoise")
+    nz.inputs["Scale"].default_value = 3.0
+    nz.inputs["Detail"].default_value = 8.0
+    mr = nt.nodes.new("ShaderNodeMapRange")
+    mr.inputs["To Min"].default_value = rough - aniso_strength * rough
+    mr.inputs["To Max"].default_value = rough + aniso_strength * rough
+    nt.links.new(tc.outputs["Object"], mp.inputs["Vector"])
+    nt.links.new(mp.outputs["Vector"], nz.inputs["Vector"])
+    nt.links.new(nz.outputs["Fac"], mr.inputs["Value"])
+    nt.links.new(mr.outputs["Result"], b.inputs["Roughness"])
+    return m
+
+
+def heat_iron(name):
+    """Fundición de la carcasa de turbina con calor naranja en los bordes."""
+    m = principled(name, PALETTE["grafito"], metallic=0.85, rough=0.55)
+    nt = m.node_tree
+    b = nt.nodes.get("Principled BSDF")
+    lw = nt.nodes.new("ShaderNodeLayerWeight")
+    lw.inputs["Blend"].default_value = 0.35
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].color = (0, 0, 0, 1)
+    ramp.color_ramp.elements[1].position = 0.97
+    ramp.color_ramp.elements[1].color = hex_lin(PALETTE["naranja"])
+    nt.links.new(lw.outputs["Facing"], ramp.inputs["Fac"])
+    nt.links.new(ramp.outputs["Color"], b.inputs["Emission Color"])
+    b.inputs["Emission Strength"].default_value = 0.45
+    return m
+
+
+_MATS = {}
+
+
+def mats():
+    if _MATS:
+        return _MATS
+    P = PALETTE
+    _MATS.update({
+        "aluminio": brushed("HM_aluminio", P["aluminio"], rough=0.24),
+        "acero": brushed("HM_acero", P["acero"], rough=0.32),
+        "piston": brushed("HM_piston_aluminio", "#CFC9BE", rough=0.3),
+        "grafito": principled("HM_grafito", P["grafito"], metallic=0.6, rough=0.45),
+        "negro": principled("HM_negro_goma", P["negro"], metallic=0.0, rough=0.6),
+        "turbina": heat_iron("HM_fundicion_turbina"),
+        "naranja": principled("HM_naranja_anodizado", P["naranja"], metallic=0.7, rough=0.25, coat=0.6),
+        "ambar_lente": principled("HM_lente_ambar", P["ambar"], metallic=0.2, rough=0.04, coat=1.0,
+                                  emission=P["ambar"], estrength=0.15),
+        "cuero": principled("HM_cuero", P["cuero"], metallic=0.0, rough=0.7),
+        "laton": principled("HM_laton_gafas", "#B5893B", metallic=1.0, rough=0.25),
+        "guante": principled("HM_guante_blanco", P["blanco_guante"], metallic=0.0, rough=0.55, coat=0.15),
+        "ojo": principled("HM_ojo_blanco", "#FBFBF8", metallic=0.0, rough=0.15, coat=1.0,
+                          emission="#FFFFFF", estrength=0.08),
+        "pupila": principled("HM_pupila", "#050505", metallic=0.0, rough=0.05, coat=1.0),
+        "boca": principled("HM_boca", "#120806", metallic=0.0, rough=0.5),
+        "lengua": principled("HM_lengua", "#C8443A", metallic=0.0, rough=0.4),
+        "suelo": principled("HM_suelo", "#16181C", metallic=0.3, rough=0.35),
+        "pared": principled("HM_pared", "#1C1F24", metallic=0.2, rough=0.7),
+        "luz_naranja": principled("HM_tubo_naranja", "#000000", emission=P["naranja"], estrength=12.0),
+        "luz_azul": principled("HM_tubo_azul", "#000000", emission=P["azul_frio"], estrength=8.0),
+        "softbox": principled("HM_softbox", "#000000", emission="#FFF4E6", estrength=6.0),
+        "hollin": principled("HM_hollin", "#0A0A0A", metallic=0.0, rough=0.95),
+    })
+    return _MATS
+
+
+# ---------------------------------------------------------------------------
+# Render, mundo, luces y set
+# ---------------------------------------------------------------------------
+def setup_render(sc, w=1920, h=1080, fps=24, samples=16, engine="BLENDER_EEVEE"):
+    sc.render.engine = engine
+    sc.render.resolution_x = w
+    sc.render.resolution_y = h
+    sc.render.resolution_percentage = 100
+    sc.render.fps = fps
+    sc.render.film_transparent = False
+    if engine == "BLENDER_EEVEE":
+        ee = sc.eevee
+        ee.taa_render_samples = samples
+        for attr, val in (("use_raytracing", True), ("use_shadows", True), ("use_gtao", True),
+                          ("use_bloom", True), ("bloom_intensity", 0.03)):
+            if hasattr(ee, attr):
+                setattr(ee, attr, val)
+    else:
+        sc.cycles.device = "CPU"
+        sc.cycles.samples = samples
+        sc.cycles.use_denoising = True
+    sc.view_settings.view_transform = "AgX"
+    sc.view_settings.look = "AgX - Medium High Contrast"
+    sc.render.image_settings.file_format = "PNG"
+
+
+def setup_world(sc):
+    w = bpy.data.worlds.new("HM_world")
+    sc.world = w
+    w.use_nodes = True
+    nt = w.node_tree
+    bg = nt.nodes.get("Background")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    sep = nt.nodes.new("ShaderNodeSeparateXYZ")
+    ramp = nt.nodes.new("ShaderNodeValToRGB")
+    ramp.color_ramp.elements[0].position = 0.35
+    ramp.color_ramp.elements[0].color = hex_lin("#07080A")
+    ramp.color_ramp.elements[1].position = 0.75
+    ramp.color_ramp.elements[1].color = hex_lin("#26323F")
+    nt.links.new(tc.outputs["Generated"], sep.inputs["Vector"])
+    nt.links.new(sep.outputs["Z"], ramp.inputs["Fac"])
+    nt.links.new(ramp.outputs["Color"], bg.inputs["Color"])
+    bg.inputs["Strength"].default_value = 0.6
+
+
+def area_light(name, loc, rot, energy, color, size=2.0):
+    ld = bpy.data.lights.new(name, "AREA")
+    ld.energy = energy
+    ld.color = hex_lin(color)[:3]
+    ld.size = size
+    ob = bpy.data.objects.new(name, ld)
+    ob.location = loc
+    ob.rotation_euler = rot
+    return link(ob)
+
+
+def look_at(ob, target):
+    d = Vector(target) - ob.location
+    ob.rotation_euler = d.to_track_quat("-Z", "Y").to_euler()
+
+
+def setup_lighting(center=(0, 0, 1.2)):
+    """Iluminación industrial cinematográfica: llave ámbar, contra azul, relleno bajo."""
+    k = area_light("L_key_ambar", (-4.5, -5.5, 6.0), (0, 0, 0), 1400, "#FFD9A8", 3.0)
+    look_at(k, center)
+    r = area_light("L_rim_azul", (5.0, 4.5, 4.0), (0, 0, 0), 1600, "#7CC4FF", 2.5)
+    look_at(r, center)
+    f = area_light("L_fill", (2.0, -7.0, 1.2), (0, 0, 0), 220, "#FFFFFF", 5.0)
+    look_at(f, center)
+    t = area_light("L_top", (0, 0, 8.0), (0, 0, 0), 500, "#FFF1E0", 6.0)
+    look_at(t, (0, 0, 0))
+
+
+def build_set(width=40.0):
+    """Taller oscuro: suelo reflectante, pared con tubos de luz naranja/azul, softboxes para reflejos."""
+    M = mats()
+    floor = box("SET_suelo", (width, width, 0.1), M["suelo"], loc=(0, 0, -0.05))
+    wall = box("SET_pared", (width, 0.3, 14), M["pared"], loc=(0, 7.0, 6.95))
+    for i, x in enumerate(range(-16, 17, 4)):
+        box(f"SET_columna_{i}", (0.5, 0.5, 14), M["grafito"], loc=(x, 6.7, 6.95), bevel=0.02)
+    # tubos de neón: naranja abajo, azul arriba
+    box("SET_neon_naranja", (width, 0.08, 0.08), M["luz_naranja"], loc=(0, 6.5, 0.6))
+    box("SET_neon_azul", (width, 0.08, 0.08), M["luz_azul"], loc=(0, 6.5, 5.5))
+    # softboxes invisibles a cámara pero reflejadas en el metal
+    for i, (x, z) in enumerate(((-6, 7), (6, 7), (0, 9))):
+        sb = box(f"SET_softbox_{i}", (4, 0.05, 1.2), M["softbox"], loc=(x, -9, z))
+        sb.visible_camera = False
+    return floor
+
+
+def camera(name, loc, target, lens=35, dof_dist=None, fstop=2.8):
+    cd = bpy.data.cameras.new(name)
+    cd.lens = lens
+    cd.sensor_width = 36
+    ob = bpy.data.objects.new(name, cd)
+    ob.location = loc
+    link(ob)
+    look_at(ob, target)
+    if dof_dist:
+        cd.dof.use_dof = True
+        cd.dof.focus_distance = dof_dist
+        cd.dof.aperture_fstop = fstop
+    bpy.context.scene.camera = ob
+    return ob
+
+
+# ---------------------------------------------------------------------------
+# Piezas compartidas de los personajes
+# ---------------------------------------------------------------------------
+def build_eye(prefix, parent, loc, r, look_axis=-1):
+    """Ojo cartoon: globo blanco + pupila (rig 'pupil' para mirar) + párpado superior (rig 'lid')."""
+    M = mats()
+    root = empty(f"{prefix}_root", loc, parent)
+    sphere(f"{prefix}_globo", r, M["ojo"], root, scale=(1, 0.75, 1.1))
+    pupil_rig = empty(f"{prefix}_pupil", (0, 0, 0), root)
+    sphere(f"{prefix}_pupila", r * 0.45, M["pupila"], pupil_rig, loc=(0, -r * 0.66, 0), scale=(1, 0.35, 1.15))
+    sphere(f"{prefix}_brillo", r * 0.12, M["ojo"], pupil_rig, loc=(r * 0.14, -r * 0.84, r * 0.2), scale=(1, 0.4, 1))
+    lid_rig = empty(f"{prefix}_lid", (0, 0, 0), root)
+    lid = hemisphere(f"{prefix}_parpado", r * 1.04, parent=lid_rig)
+    lid.scale = (1.0, 0.8, 1.14)
+    root["r"] = r
+    return root, pupil_rig, lid_rig, lid
+
+
+def set_lid(lid_rig, openness, frame=None):
+    """openness 1 = abierto (párpado arriba), 0 = cerrado."""
+    # el hemisferio cubre la mitad superior; girándolo en X hacia atrás se abre
+    lid_rig.rotation_euler.x = math.radians(-95 * openness - 10) if openness > 0 else math.radians(85)
+    lid_rig.rotation_euler.x = math.radians(85 - 180 * openness)
+    if frame is not None:
+        lid_rig.keyframe_insert("rotation_euler", index=0, frame=frame)
+
+
+def set_look(pupil_rig, x, z, frame=None, eye_r=0.2):
+    """Mueve la pupila (x: -1 izquierda … 1 derecha, z: -1 abajo … 1 arriba)."""
+    pupil_rig.rotation_euler = (math.radians(-28 * z), 0, math.radians(32 * x))
+    if frame is not None:
+        pupil_rig.keyframe_insert("rotation_euler", frame=frame)
+
+
+def build_glove(prefix, parent, white=True, scale=1.0):
+    """Guante cartoon de 4 dedos (blanco para el Turbo, metal para los pistones)."""
+    M = mats()
+    mat = M["guante"] if white else M["acero"]
+    root = empty(f"{prefix}_mano", (0, 0, 0), parent)
+    root.scale = (scale,) * 3
+    sphere(f"{prefix}_palma", 0.16, mat, root, scale=(1.0, 0.65, 1.1))
+    fingers = []
+    n = 3 if white else 3
+    for i in range(n):
+        a = math.radians(-30 + 30 * i)
+        f = empty(f"{prefix}_dedo{i}_rig", (math.sin(a) * 0.1, 0, 0.14), root)
+        f.rotation_euler = (0, a * 0.6, 0)
+        cyl(f"{prefix}_dedo{i}", 0.05, 0.16, mat, f, loc=(0, 0, 0.08), seg=16)
+        sphere(f"{prefix}_punta{i}", 0.05, mat, f, loc=(0, 0, 0.16), seg=16)
+        fingers.append(f)
+    th = empty(f"{prefix}_pulgar_rig", (0.12, -0.04, 0.02), root)
+    th.rotation_euler = (0, math.radians(70), 0)
+    cyl(f"{prefix}_pulgar", 0.05, 0.12, mat, th, loc=(0, 0, 0.06), seg=16)
+    sphere(f"{prefix}_pulgar_punta", 0.05, mat, th, loc=(0, 0, 0.12), seg=16)
+    if white:
+        torus(f"{prefix}_puno", 0.15, 0.045, mat, root, loc=(0, 0, -0.14))
+    return root, fingers, th
+
+
+def build_arm(prefix, parent, shoulder_loc, side, upper=0.45, fore=0.42, r=0.055, white=True, glove_scale=1.0):
+    """Brazo con jerarquía hombro → codo → muñeca (animable por rotaciones)."""
+    M = mats()
+    sh = empty(f"{prefix}_hombro", shoulder_loc, parent)
+    sphere(f"{prefix}_hombro_bola", r * 1.5, M["grafito"], sh, seg=16)
+    cyl(f"{prefix}_brazo", r, upper, M["acero"], sh, loc=(0, 0, -upper / 2), seg=16)
+    el = empty(f"{prefix}_codo", (0, 0, -upper), sh)
+    sphere(f"{prefix}_codo_bola", r * 1.25, M["grafito"], el, seg=16)
+    cyl(f"{prefix}_antebrazo", r * 0.9, fore, M["acero"], el, loc=(0, 0, -fore / 2), seg=16)
+    wr = empty(f"{prefix}_muneca", (0, 0, -fore), el)
+    wr.rotation_euler = (math.radians(180), 0, 0)
+    hand, fingers, th = build_glove(prefix, wr, white=white, scale=glove_scale)
+    # pose de reposo: brazo ligeramente abierto
+    sh.rotation_euler = (0, math.radians(-25 * side), 0)
+    el.rotation_euler = (math.radians(-25), 0, 0)
+    return {"hombro": sh, "codo": el, "muneca": wr, "mano": hand, "dedos": fingers, "pulgar": th}
+
+
+def mouth_curve(name, pts, parent, thick=0.035):
+    M = mats()
+    ob = tube_curve(name, pts, thick, M["boca"], parent)
+    return ob
+
+
+# ---------------------------------------------------------------------------
+# PERSONAJE 1 — EL TURBO (diseño definitivo v1)
+# ---------------------------------------------------------------------------
+def build_turbo(name="TURBO", loc=(0, 0, 0)):
+    """Turbo antropomórfico.
+
+    Anatomía (de delante a atrás, eje Y):
+      - Carcasa de compresor (aluminio cepillado) = cabeza/torso, con la cara.
+      - Boca de admisión con rueda de compresor visible (arriba, inclinada) = "tupé".
+      - Salida de la voluta (tubo lateral con brida naranja).
+      - Carcasa central (grafito) = cuello/cintura con el eje.
+      - Carcasa de turbina (fundición con calor naranja) = espalda.
+    Gafas de aviador (latón + lentes ámbar + correa de cuero) con rig 'gafas'.
+    Guantes blancos.
+    """
+    M = mats()
+    root = empty(name, loc)
+    body = empty(f"{name}_cuerpo", (0, 0, 1.45), root)  # rig para squash/inclinación
+
+    # Carcasa de compresor
+    comp = cyl(f"{name}_carcasa_compresor", 1.0, 0.85, M["aluminio"], body, rot=(math.radians(90), 0, 0), seg=96)
+    add_bevel(comp, 0.22, 6)
+    # corona de tornillos de la tapa del compresor (lectura mecánica)
+    for i in range(10):
+        a = 2 * math.pi * (i + 0.5) / 10
+        cyl(f"{name}_perno{i}", 0.045, 0.05, M["acero"], body,
+            loc=(math.cos(a) * 0.86, -0.44, math.sin(a) * 0.86), rot=(math.radians(90), 0, 0), seg=6)
+    # voluta (caracol) alrededor
+    vol = torus(f"{name}_voluta", 0.98, 0.2, M["aluminio"], body, rot=(math.radians(90), 0, 0), loc=(0, 0.05, 0))
+    vol.scale = (1.0, 1.0, 1.25)
+    # salida de la voluta hacia la derecha del personaje (izquierda de cámara = -X)
+    cyl(f"{name}_salida", 0.24, 0.7, M["aluminio"], body, loc=(-1.2, 0.05, 0.55), rot=(0, math.radians(90), 0))
+    torus(f"{name}_brida_salida", 0.26, 0.06, M["naranja"], body, loc=(-1.55, 0.05, 0.55), rot=(0, math.radians(90), 0))
+    # boca de admisión arriba con rueda de compresor
+    inlet = empty(f"{name}_admision", (0.15, 0.1, 1.0), body)
+    inlet.rotation_euler = (math.radians(-20), math.radians(-12), 0)
+    cyl(f"{name}_admision_tubo", 0.42, 0.42, M["aluminio"], inlet, loc=(0, 0, 0.12), bevel=0.04)
+    torus(f"{name}_admision_labio", 0.42, 0.06, M["naranja"], inlet, loc=(0, 0, 0.33))
+    cyl(f"{name}_admision_fondo", 0.37, 0.02, M["grafito"], inlet, loc=(0, 0, 0.0))
+    wheel = empty(f"{name}_rueda_compresor", (0, 0, 0.05), inlet)
+    cone(f"{name}_rueda_buje", 0.16, 0.05, 0.3, M["aluminio"], wheel, loc=(0, 0, 0.12))
+    for i in range(8):
+        a = 2 * math.pi * i / 8
+        bl = box(f"{name}_alabe{i}", (0.32, 0.025, 0.2), M["aluminio"], wheel,
+                 loc=(math.cos(a) * 0.19, math.sin(a) * 0.19, 0.1), rot=(math.radians(25), 0, a))
+    # tuerca del eje
+    cyl(f"{name}_tuerca", 0.05, 0.08, M["naranja"], wheel, loc=(0, 0, 0.3), seg=6)
+
+    # Carcasa central y turbina (espalda)
+    cyl(f"{name}_carcasa_central", 0.5, 0.6, M["grafito"], body, loc=(0, 0.7, 0), rot=(math.radians(90), 0, 0), bevel=0.05)
+    turb = cyl(f"{name}_carcasa_turbina", 0.88, 0.65, M["turbina"], body, loc=(0, 1.25, -0.05),
+               rot=(math.radians(90), 0, 0), seg=64)
+    add_bevel(turb, 0.15, 5)
+    cyl(f"{name}_escape_salida", 0.3, 0.5, M["turbina"], body, loc=(0, 1.75, -0.05), rot=(math.radians(90), 0, 0))
+    # placa "HM" naranja en la carcasa central (insignia del canal)
+    box(f"{name}_insignia", (0.3, 0.05, 0.14), M["naranja"], body, loc=(0, 0.42, -0.42), bevel=0.02)
+
+    # Cara
+    face = empty(f"{name}_cara", (0, -0.42, 0.05), body)
+    eyes = {}
+    for side, x in (("L", 0.3), ("R", -0.3)):
+        er, pr, lr, lid = build_eye(f"{name}_ojo{side}", face, (x, 0, 0.12), 0.2)
+        lid.data.materials.append(M["aluminio"])
+        eyes[side] = {"root": er, "pupil": pr, "lid": lr}
+        set_lid(lr, 0.78)  # mirada de suficiencia: párpado algo caído
+    brows = {}
+    for side, x, tilt in (("L", 0.3, -12), ("R", -0.3, 18)):
+        b = box(f"{name}_ceja{side}", (0.3, 0.06, 0.07), M["grafito"], face, loc=(x, -0.04, 0.42),
+                rot=(0, math.radians(tilt), 0), bevel=0.02)
+        brows[side] = b
+    # Sonrisa pícara asimétrica (una comisura más alta)
+    smile = mouth_curve(f"{name}_boca_sonrisa",
+                        [(-0.34, -0.02, -0.2), (-0.15, -0.06, -0.33), (0.1, -0.06, -0.3), (0.3, -0.03, -0.12)],
+                        face, 0.032)
+    grin = mouth_curve(f"{name}_boca_risa",
+                       [(-0.38, -0.02, -0.16), (-0.2, -0.07, -0.38), (0.15, -0.07, -0.37), (0.36, -0.03, -0.1)],
+                       face, 0.05)
+    grin.hide_render = True
+    grin.hide_viewport = True
+    # dientes de la risa (una fila blanca)
+    teeth = box(f"{name}_dientes", (0.42, 0.03, 0.06), M["ojo"], face, loc=(0, -0.06, -0.3), bevel=0.02)
+    teeth.hide_render = True
+    teeth.hide_viewport = True
+    # mejillas/tornillos
+    for side, x in (("L", 0.62), ("R", -0.62)):
+        cyl(f"{name}_tornillo{side}", 0.05, 0.04, M["acero"], face, loc=(x, 0.02, -0.25),
+            rot=(math.radians(90), 0, 0), seg=6)
+
+    # Gafas de aviador (rig que gira alrededor del centro de la cabeza)
+    gog = empty(f"{name}_gafas", (0, 0, 0), body)
+    # correa: anillo horizontal alrededor de la cabeza, por fuera de la voluta
+    torus(f"{name}_correa", 1.0, 0.07, M["cuero"], gog, loc=(0, 0.0, 0.17), scale=(1.24, 0.56, 1.0), mseg=12)
+    for side, x in (("L", 0.3), ("R", -0.3)):
+        torus(f"{name}_aro{side}", 0.21, 0.05, M["laton"], gog, loc=(x, -0.67, 0.17), rot=(math.radians(90), 0, 0))
+        lens = sphere(f"{name}_lente{side}", 0.2, M["ambar_lente"], gog, loc=(x, -0.66, 0.17), scale=(1, 0.3, 1))
+    box(f"{name}_puente", (0.18, 0.06, 0.06), M["laton"], gog, loc=(0, -0.68, 0.17), bevel=0.02)
+    # posición de reposo: gafas subidas sobre la frente
+    set_goggles(gog, up=True)
+
+    # Brazos con guantes blancos
+    arms = {}
+    arms["L"] = build_arm(f"{name}_brazoL", body, (1.08, -0.05, -0.15), side=1, white=True)
+    arms["R"] = build_arm(f"{name}_brazoR", body, (-1.08, -0.05, -0.15), side=-1, white=True)
+    for side in ("L", "R"):
+        sh = arms[side]["hombro"]
+        sh.rotation_euler = (0, math.radians(-35 if side == "L" else 35), 0)
+        arms[side]["codo"].rotation_euler = (math.radians(-40), 0, 0)
+
+    # Sombra de "levitación": el Turbo flota; base de soporte con tubos de aceite
+    stand = empty(f"{name}_base", (0, 0, 0), root)
+    tube_curve(f"{name}_tubo_aceite", [(0, 0.7, 0.95), (0.25, 0.6, 0.55), (0.1, 0.5, 0.2), (0.0, 0.5, 0.05)],
+               0.045, M["grafito"], root).parent = body
+    rig = {
+        "root": root, "cuerpo": body, "rueda": wheel, "gafas": gog, "ojos": eyes, "cejas": brows,
+        "boca_sonrisa": smile, "boca_risa": grin, "dientes": teeth, "brazos": arms, "cara": face,
+    }
+    return rig
+
+
+def set_goggles(gog, up=True, frame=None):
+    """Gafas arriba (sobre la frente) o abajo (sobre los ojos)."""
+    gog.rotation_euler.x = math.radians(-32) if up else 0.0
+    gog.location.z = 0.16 if up else 0.0
+    if frame is not None:
+        gog.keyframe_insert("rotation_euler", index=0, frame=frame)
+        gog.keyframe_insert("location", index=2, frame=frame)
+
+
+def show(ob, visible, frame):
+    ob.hide_render = not visible
+    ob.hide_viewport = not visible
+    ob.keyframe_insert("hide_render", frame=frame)
+    ob.keyframe_insert("hide_viewport", frame=frame)
+
+
+# ---------------------------------------------------------------------------
+# PERSONAJE 2 — LOS PISTONES (diseño definitivo v1)
+# ---------------------------------------------------------------------------
+PISTON_R = 0.45
+PISTON_H = 0.95
+
+
+def build_piston(name="PISTON", loc=(0, 0, 0), with_rod=True, rod_len=1.1):
+    """Pistón antropomórfico realista: corona, 3 segmentos (2 compresión + 1 aceite),
+    falda, bulón (de donde salen los brazos), biela.
+    Origen del rig = centro del bulón (punto que sigue la cinemática real)."""
+    M = mats()
+    root = empty(name, loc)
+    body = empty(f"{name}_cuerpo", (0, 0, 0), root)
+    R, H = PISTON_R, PISTON_H
+    # cuerpo: el bulón está a 0.35 H desde abajo
+    zc = H * 0.15
+    b = cyl(f"{name}_cuerpo_metal", R, H, M["piston"], body, loc=(0, 0, zc), seg=64)
+    add_bevel(b, 0.035, 3)
+    # corona ligeramente abombada
+    crown = sphere(f"{name}_corona", R * 0.98, M["piston"], body, loc=(0, 0, zc + H / 2 - 0.02), scale=(1, 1, 0.12))
+    # ranuras de segmentos
+    for i, dz in enumerate((0.08, 0.17, 0.27)):
+        torus(f"{name}_segmento{i}", R + 0.002, 0.018 if i < 2 else 0.024, M["grafito"], body,
+              loc=(0, 0, zc + H / 2 - dz), mseg=8)
+    # bulón visible a los lados
+    for side, x in (("L", 1), ("R", -1)):
+        cyl(f"{name}_bulon{side}", 0.11, 0.04, M["acero"], body, loc=(x * (R + 0.005), 0, 0),
+            rot=(0, math.radians(90), 0), seg=24)
+    # cara en la falda
+    face = empty(f"{name}_cara", (0, -R + 0.03, 0.02), body)
+    eyes = {}
+    for side, x in (("L", 0.15), ("R", -0.15)):
+        er, pr, lr, lid = build_eye(f"{name}_ojo{side}", face, (x, -0.02, 0.17), 0.14)
+        lid.data.materials.append(M["piston"])
+        eyes[side] = {"root": er, "pupil": pr, "lid": lr}
+        set_lid(lr, 0.5)  # tranquilo/somnoliento
+    brows = {}
+    for side, x in (("L", 0.15), ("R", -0.15)):
+        brows[side] = box(f"{name}_ceja{side}", (0.17, 0.04, 0.04), M["grafito"], face, loc=(x, -0.07, 0.36), bevel=0.012)
+    mouths = {
+        "tranquila": mouth_curve(f"{name}_boca_tranquila",
+                                 [(-0.1, -0.05, -0.05), (-0.03, -0.07, -0.09), (0.03, -0.07, -0.09), (0.1, -0.05, -0.05)],
+                                 face, 0.022),
+    }
+    # boca de susto: elipse abierta con lengua
+    scared = empty(f"{name}_boca_susto", (0, -0.06, -0.1), face)
+    sphere(f"{name}_boca_susto_hueco", 0.09, M["boca"], scared, scale=(0.9, 0.35, 1.25))
+    sphere(f"{name}_boca_susto_lengua", 0.05, M["lengua"], scared, loc=(0, -0.02, -0.06), scale=(1.1, 0.4, 0.6))
+    mouths["susto"] = scared
+    for ob in scared.children:
+        ob.hide_render = True
+        ob.hide_viewport = True
+    # brazos pequeños desde el bulón
+    arms = {}
+    arms["L"] = build_arm(f"{name}_brazoL", body, (R + 0.04, 0, 0.0), side=1, upper=0.22, fore=0.2, r=0.035,
+                          white=False, glove_scale=0.55)
+    arms["R"] = build_arm(f"{name}_brazoR", body, (-R - 0.04, 0, 0.0), side=-1, upper=0.22, fore=0.2, r=0.035,
+                          white=False, glove_scale=0.55)
+    for side in ("L", "R"):
+        arms[side]["hombro"].rotation_euler = (0, math.radians(-30 if side == "L" else 30), 0)
+    rod = None
+    if with_rod:
+        rod = empty(f"{name}_biela", (0, 0, 0), root)
+        box(f"{name}_biela_cuerpo", (0.12, 0.08, rod_len), M["acero"], rod, loc=(0, 0, -rod_len / 2), bevel=0.02)
+        cyl(f"{name}_biela_pie", 0.12, 0.14, M["acero"], rod, rot=(0, math.radians(90), 0), seg=24)
+        cyl(f"{name}_biela_cabeza", 0.18, 0.16, M["acero"], rod, loc=(0, 0, -rod_len), rot=(0, math.radians(90), 0), seg=32)
+    return {"root": root, "cuerpo": body, "ojos": eyes, "cejas": brows, "bocas": mouths, "brazos": arms,
+            "biela": rod, "cara": face}
+
+
+def piston_mouth(rig, state, frame):
+    """Cambia la boca del pistón ('tranquila' / 'susto') en un frame."""
+    calm = rig["bocas"]["tranquila"]
+    scared = rig["bocas"]["susto"]
+    show(calm, state == "tranquila", frame)
+    for ob in scared.children:
+        show(ob, state == "susto", frame)
+
+
+# ---------------------------------------------------------------------------
+# MOTOR EN CORTE (4 cilindros en línea) con cinemática real biela-manivela
+# ---------------------------------------------------------------------------
+CRANK_R = 0.32
+ROD_L = 1.15
+BORE_SPACING = 1.3
+CRANK_Z = 0.9
+FIRING_PHASE = [0.0, 180.0, 180.0, 0.0]  # 1-4 juntos, 2-3 opuestos (orden 1-3-4-2)
+
+
+def piston_kinematics(theta_deg):
+    """Devuelve (altura del bulón sobre el cigüeñal, ángulo de biela en rad)."""
+    t = math.radians(theta_deg)
+    s = CRANK_R * math.sin(t)
+    y = CRANK_R * math.cos(t) + math.sqrt(ROD_L ** 2 - s ** 2)
+    beta = math.asin(s / ROD_L)
+    return y, beta, s
+
+
+def build_engine(name="MOTOR", loc=(0, 0, 0), n=4):
+    """Bloque en corte frontal: se ven las camisas, culata con tapa naranja, cigüeñal y 4 pistones."""
+    M = mats()
+    root = empty(name, loc)
+    pistons = []
+    x0 = -BORE_SPACING * (n - 1) / 2
+    zc = PISTON_H * 0.15
+    deck = CRANK_Z + CRANK_R + ROD_L + zc + PISTON_H / 2 + 0.06  # cara superior del bloque (PMS + holgura)
+    bdc_bottom = CRANK_Z + (ROD_L - CRANK_R) + zc - PISTON_H / 2
+    sleeve_len = deck - bdc_bottom + 0.1
+    sleeve_mid = deck - sleeve_len / 2
+    for i in range(n):
+        x = x0 + i * BORE_SPACING
+        # camisa (media caña trasera) para ver el pistón dentro
+        bm = bmesh.new()
+        bmesh.ops.create_cone(bm, cap_ends=False, segments=48, radius1=PISTON_R + 0.03, radius2=PISTON_R + 0.03, depth=sleeve_len)
+        kill = [v for v in bm.verts if v.co.y < -0.01]
+        bmesh.ops.delete(bm, geom=kill, context="VERTS")
+        sleeve = mesh_obj(f"{name}_camisa{i}", bm, M["acero"], root)
+        sleeve.location = (x, 0, sleeve_mid)
+        sl = sleeve.modifiers.new("solid", "SOLIDIFY")
+        sl.thickness = 0.04
+        p = build_piston(f"{name}_PISTON{i + 1}", (x, 0, 0), with_rod=True, rod_len=ROD_L)
+        p["root"].parent = root
+        p["x"] = x
+        pistons.append(p)
+    # paredes del bloque entre cilindros (corte)
+    for i in range(n + 1):
+        x = x0 - BORE_SPACING / 2 + i * BORE_SPACING
+        box(f"{name}_tabique{i}", (0.18, 1.0, sleeve_len), M["grafito"], root, loc=(x, 0.2, sleeve_mid), bevel=0.02)
+    box(f"{name}_fondo", (BORE_SPACING * n + 0.2, 0.2, sleeve_len), M["grafito"], root, loc=(0, 0.62, sleeve_mid))
+    # cárter
+    box(f"{name}_carter", (BORE_SPACING * n + 0.3, 1.2, 0.5), M["grafito"], root, loc=(0, 0.25, 0.25), bevel=0.05)
+    # culata y tapa de balancines naranja
+    box(f"{name}_culata", (BORE_SPACING * n + 0.3, 1.25, 0.5), M["grafito"], root, loc=(0, 0.15, deck + 0.25), bevel=0.04)
+    box(f"{name}_tapa", (BORE_SPACING * n, 1.0, 0.3), M["naranja"], root, loc=(0, 0.15, deck + 0.65), bevel=0.08)
+    # cigüeñal
+    crank = empty(f"{name}_cigueñal", (0, 0, CRANK_Z), root)
+    cyl(f"{name}_cig_eje", 0.12, BORE_SPACING * n + 0.6, M["acero"], crank, rot=(0, math.radians(90), 0))
+    for i in range(n):
+        x = x0 + i * BORE_SPACING
+        ph = math.radians(FIRING_PHASE[i])
+        for dx in (-0.2, 0.2):
+            pass
+        cyl(f"{name}_cig_munequilla{i}", 0.13, 0.42, M["acero"], crank,
+            loc=(x, -math.sin(ph) * CRANK_R, math.cos(ph) * CRANK_R), rot=(0, math.radians(90), 0), seg=24)
+        for dx in (-0.25, 0.25):
+            box(f"{name}_cig_brazo{i}_{dx}", (0.08, 0.34, CRANK_R + 0.34), M["acero"], crank,
+                loc=(x + dx, -math.sin(ph) * CRANK_R / 2, math.cos(ph) * CRANK_R / 2),
+                rot=(ph, 0, 0), bevel=0.02)
+    return {"root": root, "pistones": pistons, "cigueñal": crank, "deck": deck}
+
+
+def animate_engine(engine, f_start, f_end, angle_fn):
+    """Keyframes por frame: angle_fn(frame) -> ángulo del cigüeñal en grados."""
+    for f in range(f_start, f_end + 1):
+        a = angle_fn(f)
+        cr = engine["cigueñal"]
+        cr.rotation_euler.x = math.radians(a)
+        cr.keyframe_insert("rotation_euler", index=0, frame=f)
+        for i, p in enumerate(engine["pistones"]):
+            th = a + FIRING_PHASE[i]
+            y, beta, s = piston_kinematics(th)
+            p["cuerpo"].location.z = CRANK_Z + y
+            p["cuerpo"].keyframe_insert("location", index=2, frame=f)
+            rod = p["biela"]
+            rod.location = (0, 0, CRANK_Z + y)
+            rod.rotation_euler.x = -beta
+            rod.keyframe_insert("location", frame=f)
+            rod.keyframe_insert("rotation_euler", index=0, frame=f)

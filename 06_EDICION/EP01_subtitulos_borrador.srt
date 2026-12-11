@@ -1,0 +1,223 @@
+1
+00:00:03,000 --> 00:00:06,200
+Hay motores que trabajan tranquilamente toda su vida.
+
+2
+00:00:06,200 --> 00:00:08,599
+Respiran, queman combustible, entregan su potencia…
+
+3
+00:00:08,599 --> 00:00:10,599
+y se van a dormir.
+
+4
+00:00:11,199 --> 00:00:15,599
+Pero hay otros a los que alguien les instala un turbocompresor.
+
+5
+00:00:16,199 --> 00:00:19,000
+Y ahí es cuando empieza el problema.
+
+6
+00:00:19,600 --> 00:00:28,400
+Porque imagínate que estás trabajando tranquilamente dentro de un cilindro y de repente aparece un aparato que decide meterte muchísimo más aire.
+
+7
+00:00:28,400 --> 00:00:30,400
+¡Y encima presume de hacerlo!
+
+8
+00:00:31,000 --> 00:00:36,200
+Hoy vamos a descubrir qué demonios hace un turbo dentro de un motor.
+
+9
+00:00:36,800 --> 00:00:38,800
+Primero tenemos que entender algo.
+
+10
+00:00:38,800 --> 00:00:42,400
+Un motor necesita aire y combustible para producir energía.
+
+11
+00:00:43,000 --> 00:00:50,600
+Durante la carrera de admisión, el pistón baja, la válvula de admisión se abre y entra aire al cilindro.
+
+12
+00:00:51,200 --> 00:00:59,200
+Después viene la compresión, la combustión que empuja el pistón hacia abajo, y el escape, que expulsa los gases quemados.
+
+13
+00:00:59,800 --> 00:01:04,600
+Todo esto ocurre una y otra vez, miles de veces por minuto.
+
+14
+00:01:05,200 --> 00:01:06,799
+Pero hay un detalle.
+
+15
+00:01:06,799 --> 00:01:12,399
+Un motor atmosférico depende principalmente de las diferencias de presión para llenar sus cilindros.
+
+16
+00:01:12,399 --> 00:01:14,399
+Y aquí aparece nuestro protagonista.
+
+17
+00:01:14,399 --> 00:01:15,599
+El turbocompresor.
+
+18
+00:01:16,199 --> 00:01:18,999
+Este aparato tiene una idea bastante interesante.
+
+19
+00:01:18,999 --> 00:01:27,399
+En lugar de desperdiciar toda la energía de los gases de escape, aprovecha parte de ella para hacer girar una turbina.
+
+20
+00:01:27,999 --> 00:01:29,999
+Y aquí viene lo bueno.
+
+21
+00:01:29,999 --> 00:01:34,799
+La turbina está conectada mediante un eje a otra rueda llamada compresor.
+
+22
+00:01:34,799 --> 00:01:37,999
+Cuando la turbina gira, el compresor también gira.
+
+23
+00:01:38,599 --> 00:01:44,599
+Y este compresor toma aire del exterior, lo comprime y lo envía hacia el motor.
+
+24
+00:01:45,199 --> 00:01:46,399
+¿Resultado?
+
+25
+00:01:46,399 --> 00:01:50,399
+Podemos introducir una mayor masa de aire en los cilindros.
+
+26
+00:01:50,399 --> 00:01:57,199
+Y si tenemos más oxígeno disponible, podemos quemar más combustible de manera controlada y producir más potencia.
+
+27
+00:01:57,799 --> 00:02:00,599
+¡Es como darle pulmones adicionales al motor!
+
+28
+00:02:01,199 --> 00:02:03,199
+Pero no todo es perfecto.
+
+29
+00:02:03,199 --> 00:02:09,999
+¿Alguna vez has pisado el acelerador y has sentido que el automóvil tarda un poquito en reaccionar?
+
+30
+00:02:09,999 --> 00:02:12,399
+Eso se conoce como turbo lag.
+
+31
+00:02:12,399 --> 00:02:18,799
+Y no, no significa que el turbo se haya quedado dormido porque anoche estuvo de fiesta.
+
+32
+00:02:19,399 --> 00:02:26,199
+Sucede porque el turbocompresor necesita tiempo para aumentar su velocidad y desarrollar la presión de sobrealimentación necesaria.
+
+33
+00:02:26,199 --> 00:02:33,399
+La respuesta depende del diseño del turbo, las condiciones de funcionamiento, las revoluciones y la carga del motor.
+
+34
+00:02:33,399 --> 00:02:38,999
+Por eso algunos motores responden casi inmediatamente y otros tienen un retraso más evidente.
+
+35
+00:02:39,599 --> 00:02:44,399
+Ahora bien, tampoco podemos dejar que el turbo haga lo que quiera.
+
+36
+00:02:44,399 --> 00:02:46,799
+Necesitamos controlar la presión de sobrealimentación.
+
+37
+00:02:46,799 --> 00:02:49,599
+Para eso tenemos un mecanismo llamado wastegate.
+
+38
+00:02:49,599 --> 00:02:57,599
+Su función es desviar una parte de los gases de escape para controlar la energía que llega a la turbina.
+
+39
+00:02:57,599 --> 00:03:04,400
+Así podemos regular el funcionamiento del turbocompresor y evitar que la presión aumente más de lo previsto.
+
+40
+00:03:04,400 --> 00:03:10,400
+Básicamente, es el mecanismo que le dice al turbo: tranquilo, campeón, no te emociones tanto.
+
+41
+00:03:11,000 --> 00:03:17,000
+Y ahora viene uno de los sonidos más reconocibles del mundo de los motores turbo.
+
+42
+00:03:17,000 --> 00:03:18,199
+¡PSSSHHH!
+
+43
+00:03:18,799 --> 00:03:22,799
+Cuando estamos acelerando, el aire comprimido circula hacia el motor.
+
+44
+00:03:22,799 --> 00:03:30,799
+Pero cuando soltamos el acelerador, en determinadas configuraciones, la mariposa de admisión se cierra mientras el compresor todavía está girando.
+
+45
+00:03:30,799 --> 00:03:35,599
+Esto puede provocar una acumulación de presión en el conducto de admisión.
+
+46
+00:03:35,599 --> 00:03:43,199
+Para gestionar esa situación existe la válvula de descarga, conocida como blow-off cuando descarga el aire hacia la atmósfera.
+
+47
+00:03:43,199 --> 00:03:48,000
+También existen válvulas recirculadoras que devuelven ese aire al circuito de admisión.
+
+48
+00:03:48,000 --> 00:03:52,800
+Y sí, ese sonido que tanto nos gusta tiene una explicación mecánica.
+
+49
+00:03:53,400 --> 00:03:55,400
+Así que ya lo sabes.
+
+50
+00:03:55,400 --> 00:04:03,800
+El turbo aprovecha la energía de los gases de escape para mover un compresor que introduce más aire en el motor.
+
+51
+00:04:03,800 --> 00:04:09,400
+Tenemos una turbina, un eje, un compresor, una wastegate y una válvula de descarga.
+
+52
+00:04:09,400 --> 00:04:12,599
+Todo trabajando en conjunto para conseguir más potencia.
+
+53
+00:04:12,599 --> 00:04:16,600
+Y recuerda: el turbo no crea energía de la nada.
+
+54
+00:04:16,600 --> 00:04:22,600
+Aprovecha energía de los gases de escape y permite mejorar el llenado de los cilindros.
+
+55
+00:04:23,200 --> 00:04:29,600
+Aunque, después de ver cómo han quedado estos pobres pistones, creo que alguien debería explicarles eso.
+
+56
+00:04:29,600 --> 00:04:32,000
+¡Nos vemos en la próxima, máquina!
