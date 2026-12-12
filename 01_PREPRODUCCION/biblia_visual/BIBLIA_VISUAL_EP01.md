@@ -21,17 +21,18 @@ Imágenes de referencia: `img/` (renders de la propia librería).
 
 **Código de flujos (obligatorio):** aire de admisión = azul frío · gases de escape = naranja/ámbar. Nunca se mezclan ni comparten conducto.
 
-## 2. El Turbo (diseño definitivo v1)
-- **Cabeza/torso:** carcasa de compresor de aluminio cepillado, redonda, con voluta (caracol) y corona de 10 pernos.
-- **"Tupé":** boca de admisión arriba, inclinada, con labio naranja y la **rueda de compresor visible girando** (8 álabes + tuerca naranja).
-- **Lateral (izquierda de cámara):** salida de la voluta con brida naranja.
-- **Espalda:** carcasa central grafito (el eje) + carcasa de turbina de fundición con brillo de calor naranja en los bordes.
-- **Cara:** ojos grandes blancos con pupila negra y brillo; párpados del color del aluminio, por defecto **78 % abiertos** (mirada de suficiencia). Cejas grafito; la derecha se arquea para presumir.
-- **Boca:** sonrisa pícara asimétrica (comisura izquierda más alta). Variante "risa" con fila de dientes.
-- **Gafas de aviador:** aros de latón, lentes ámbar, puente, correa de cuero que rodea la cabeza. Dos posiciones: **arriba** (sobre la frente, por defecto) y **abajo** (sobre los ojos, modo "en acción").
-- **Brazos:** acero con articulaciones grafito; **guantes blancos de 3 dedos + pulgar** con puño enrollado.
-- **Locomoción:** flota (bamboleo suave de ±5 cm). No tiene piernas.
-- **Personalidad en pose:** pecho fuera, se inclina hacia atrás al frenar, gestos amplios.
+## 2. El Turbo (diseño definitivo v2 — 12 dic 2026)
+> v1 descartado por Kenny: "no parece turbo". v2 usa la silueta real de un turbocompresor.
+- **Frente = carcasa de compresor** de aluminio cepillado con **caracol en espiral real** (sección creciente) y **salida tangencial** arriba con brida naranja. Corona de 10 pernos.
+- **Boca = boca de admisión** del compresor, con labio naranja y la **rueda de compresor girando dentro** (6 álabes completos + 6 intercalados, tuerca naranja). Literalmente "respira" aire por la boca.
+- **Centro:** carcasa central grafito con toma y tubo de aceite.
+- **Atrás:** carcasa de turbina de fundición oscura con bordes al rojo, su propio caracol, brida de entrada de escape y salida de escape (downpipe).
+- **Lateral:** **actuador de wastegate** (bote dorado con varilla hacia la turbina): se usará en la escena 05.
+- **Ojos** grandes sobre la boca, párpados de aluminio al 78 % (suficiencia). Cejas grafito, la derecha arqueada.
+- **Sonrisa pícara:** pliegues asimétricos en las comisuras de la boca. Variante "risa": pliegues amplios + brillo naranja en el labio.
+- **Gafas de aviador:** aros de latón, lentes ámbar, correa de cuero. Arriba (sobre el caracol) por defecto; abajo sobre los ojos "en acción".
+- **Brazos** de acero, **guantes blancos**. Flota, sin piernas.
+- Vista lateral de referencia: `img/TURBO_ref_lateral_turbina_wastegate_v2.png` (compresor + carcasa central + turbina + actuador = silueta de turbo reconocible).
 
 ## 3. Los Pistones (diseño definitivo v1)
 - Pistón realista de aluminio: corona ligeramente abombada, **3 segmentos** (2 de compresión + 1 rascador de aceite, más ancho), falda lisa, bulón visible a ambos lados.

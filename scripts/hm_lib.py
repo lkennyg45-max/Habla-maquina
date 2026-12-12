@@ -241,6 +241,7 @@ def heat_iron(name):
     lw.inputs["Blend"].default_value = 0.35
     ramp = nt.nodes.new("ShaderNodeValToRGB")
     ramp.color_ramp.elements[0].color = (0, 0, 0, 1)
+    ramp.color_ramp.elements[0].position = 0.62
     ramp.color_ramp.elements[1].position = 0.97
     ramp.color_ramp.elements[1].color = hex_lin(PALETTE["naranja"])
     nt.links.new(lw.outputs["Facing"], ramp.inputs["Fac"])
@@ -474,138 +475,196 @@ def mouth_curve(name, pts, parent, thick=0.035):
 
 
 # ---------------------------------------------------------------------------
-# PERSONAJE 1 — EL TURBO (diseño definitivo v1)
+# PERSONAJE 1 — EL TURBO (diseño definitivo v2)
 # ---------------------------------------------------------------------------
-def build_turbo(name="TURBO", loc=(0, 0, 0)):
-    """Turbo antropomórfico.
+def volute(name, mat, parent, rc0, rc1, r0, r1, start_deg=95, outlet_len=0.6, steps=96, ring=20,
+           y=0.0, clockwise=True):
+    """Caracol (voluta) real: tubo en espiral con sección creciente que termina en salida tangencial.
+    Plano XZ (mirando a cámara en -Y). Devuelve (objeto, punto_salida, dirección_salida)."""
+    bm = bmesh.new()
+    rings = []
+    sgn = -1 if clockwise else 1
+    pts = []
+    for i in range(steps + 1):
+        u = i / steps
+        phi = math.radians(start_deg) + sgn * 2 * math.pi * u * 0.97
+        rc = rc0 + (rc1 - rc0) * u
+        r = r0 + (r1 - r0) * (u ** 0.8)
+        c = Vector((rc * math.cos(phi), y, rc * math.sin(phi)))
+        radial = Vector((math.cos(phi), 0, math.sin(phi)))
+        pts.append((c, radial, r))
+    # salida tangencial
+    c_end, rad_end, r_end = pts[-1]
+    phi_end = math.atan2(rad_end.z, rad_end.x)
+    tang = Vector((-math.sin(phi_end), 0, math.cos(phi_end))) * sgn
+    n_out = 10
+    for k in range(1, n_out + 1):
+        c = c_end + tang * (outlet_len * k / n_out)
+        pts.append((c, Vector((tang.z, 0, -tang.x)) * -sgn if False else rad_end, r_end))
+    for c, radial, r in pts:
+        rv = []
+        for j in range(ring):
+            b = 2 * math.pi * j / ring
+            p = c + radial * (r * math.cos(b)) + Vector((0, 1, 0)) * (r * math.sin(b))
+            rv.append(bm.verts.new(p))
+        rings.append(rv)
+    for a, b in zip(rings, rings[1:]):
+        for j in range(ring):
+            bm.faces.new((a[j], a[(j + 1) % ring], b[(j + 1) % ring], b[j]))
+    bm.faces.new(list(reversed(rings[0])))
+    bm.faces.new(rings[-1])
+    ob = mesh_obj(name, bm, mat, parent)
+    return ob, pts[-1][0], tang
 
-    Anatomía (de delante a atrás, eje Y):
-      - Carcasa de compresor (aluminio cepillado) = cabeza/torso, con la cara.
-      - Boca de admisión con rueda de compresor visible (arriba, inclinada) = "tupé".
-      - Salida de la voluta (tubo lateral con brida naranja).
-      - Carcasa central (grafito) = cuello/cintura con el eje.
-      - Carcasa de turbina (fundición con calor naranja) = espalda.
-    Gafas de aviador (latón + lentes ámbar + correa de cuero) con rig 'gafas'.
-    Guantes blancos.
+
+def build_turbo(name="TURBO", loc=(0, 0, 0)):
+    """Turbo antropomórfico v2 — silueta real de turbocompresor.
+
+    Frente (hacia cámara, -Y): carcasa de COMPRESOR de aluminio con caracol en espiral,
+      salida tangencial con brida naranja y BOCA DE ADMISIÓN (= su boca) con la rueda de
+      compresor girando dentro. Ojos y gafas encima de la boca.
+    Centro: carcasa central (grafito) con toma de aceite.
+    Atrás: carcasa de TURBINA (fundición al rojo) con su propio caracol, brida de entrada de
+      escape y salida de escape; ACTUADOR DE WASTEGATE (bote dorado con varilla) en el lateral.
+    Rueda de compresor: rotation_euler.z del rig 'rueda' (eje = eje del turbo).
     """
     M = mats()
     root = empty(name, loc)
-    body = empty(f"{name}_cuerpo", (0, 0, 1.45), root)  # rig para squash/inclinación
+    body = empty(f"{name}_cuerpo", (0, 0, 1.45), root)
 
-    # Carcasa de compresor
-    comp = cyl(f"{name}_carcasa_compresor", 1.0, 0.85, M["aluminio"], body, rot=(math.radians(90), 0, 0), seg=96)
-    add_bevel(comp, 0.22, 6)
-    # corona de tornillos de la tapa del compresor (lectura mecánica)
+    # --- Carcasa de compresor -------------------------------------------------
+    vol, out_p, out_d = volute(f"{name}_caracol_compresor", M["aluminio"], body,
+                               rc0=0.74, rc1=0.86, r0=0.13, r1=0.34, start_deg=100, outlet_len=0.55)
+    add_subsurf(vol, 1)
+    # tapa frontal (cono hacia la boca) y placa trasera
+    cone(f"{name}_tapa_compresor", 0.82, 0.5, 0.36, M["aluminio"], body, loc=(0, -0.17, 0),
+         rot=(math.radians(90), 0, 0), seg=72)
+    cyl(f"{name}_placa_trasera", 0.84, 0.16, M["aluminio"], body, loc=(0, 0.16, 0),
+        rot=(math.radians(90), 0, 0), seg=72, bevel=0.03)
+    # salida tangencial: brida naranja
+    fl_rot = Vector((0, 0, 1)).rotation_difference(out_d).to_euler()
+    flange = torus(f"{name}_brida_salida", 0.36, 0.06, M["naranja"], body, loc=out_p, rot=fl_rot)
+    # boca de admisión (= boca del personaje)
+    mouth = empty(f"{name}_boca_admision", (0, -0.35, -0.12), body)
+    cyl(f"{name}_admision_tubo", 0.44, 0.26, M["aluminio"], mouth, loc=(0, -0.1, 0),
+        rot=(math.radians(90), 0, 0), seg=72, bevel=0.03)
+    lip = torus(f"{name}_admision_labio", 0.44, 0.07, M["naranja"], mouth, loc=(0, -0.24, 0),
+                rot=(math.radians(90), 0, 0))
+    cyl(f"{name}_admision_garganta", 0.4, 0.02, M["grafito"], mouth, loc=(0, 0.12, 0),
+        rot=(math.radians(90), 0, 0))
+    # rueda de compresor: eje local Z -> -Y (hacia cámara)
+    axis = empty(f"{name}_eje_compresor", (0, -0.02, 0), mouth)
+    axis.rotation_euler = (math.radians(90), 0, 0)
+    wheel = empty(f"{name}_rueda_compresor", (0, 0, 0), axis)
+    cone(f"{name}_rueda_buje", 0.2, 0.06, 0.34, M["aluminio"], wheel, loc=(0, 0, 0.12), seg=32)
+    for i in range(12):
+        a = 2 * math.pi * i / 12
+        full = i % 2 == 0
+        h = 0.3 if full else 0.18
+        box(f"{name}_alabe{i}", (0.34, 0.03, h), M["aluminio"], wheel,
+            loc=(math.cos(a) * 0.2, math.sin(a) * 0.2, 0.02 + h / 2), rot=(math.radians(55), 0, a))
+    cyl(f"{name}_tuerca", 0.055, 0.1, M["naranja"], wheel, loc=(0, 0, 0.33), seg=6)
+    # corona de pernos de la tapa
     for i in range(10):
         a = 2 * math.pi * (i + 0.5) / 10
-        cyl(f"{name}_perno{i}", 0.045, 0.05, M["acero"], body,
-            loc=(math.cos(a) * 0.86, -0.44, math.sin(a) * 0.86), rot=(math.radians(90), 0, 0), seg=6)
-    # voluta (caracol) alrededor
-    vol = torus(f"{name}_voluta", 0.98, 0.2, M["aluminio"], body, rot=(math.radians(90), 0, 0), loc=(0, 0.05, 0))
-    vol.scale = (1.0, 1.0, 1.25)
-    # salida de la voluta hacia la derecha del personaje (izquierda de cámara = -X)
-    cyl(f"{name}_salida", 0.24, 0.7, M["aluminio"], body, loc=(-1.2, 0.05, 0.55), rot=(0, math.radians(90), 0))
-    torus(f"{name}_brida_salida", 0.26, 0.06, M["naranja"], body, loc=(-1.55, 0.05, 0.55), rot=(0, math.radians(90), 0))
-    # boca de admisión arriba con rueda de compresor
-    inlet = empty(f"{name}_admision", (0.15, 0.1, 1.0), body)
-    inlet.rotation_euler = (math.radians(-20), math.radians(-12), 0)
-    cyl(f"{name}_admision_tubo", 0.42, 0.42, M["aluminio"], inlet, loc=(0, 0, 0.12), bevel=0.04)
-    torus(f"{name}_admision_labio", 0.42, 0.06, M["naranja"], inlet, loc=(0, 0, 0.33))
-    cyl(f"{name}_admision_fondo", 0.37, 0.02, M["grafito"], inlet, loc=(0, 0, 0.0))
-    wheel = empty(f"{name}_rueda_compresor", (0, 0, 0.05), inlet)
-    cone(f"{name}_rueda_buje", 0.16, 0.05, 0.3, M["aluminio"], wheel, loc=(0, 0, 0.12))
-    for i in range(8):
-        a = 2 * math.pi * i / 8
-        bl = box(f"{name}_alabe{i}", (0.32, 0.025, 0.2), M["aluminio"], wheel,
-                 loc=(math.cos(a) * 0.19, math.sin(a) * 0.19, 0.1), rot=(math.radians(25), 0, a))
-    # tuerca del eje
-    cyl(f"{name}_tuerca", 0.05, 0.08, M["naranja"], wheel, loc=(0, 0, 0.3), seg=6)
+        cyl(f"{name}_perno{i}", 0.04, 0.05, M["acero"], body,
+            loc=(math.cos(a) * 0.7, -0.08, math.sin(a) * 0.7), rot=(math.radians(90), 0, 0), seg=6)
 
-    # Carcasa central y turbina (espalda)
-    cyl(f"{name}_carcasa_central", 0.5, 0.6, M["grafito"], body, loc=(0, 0.7, 0), rot=(math.radians(90), 0, 0), bevel=0.05)
-    turb = cyl(f"{name}_carcasa_turbina", 0.88, 0.65, M["turbina"], body, loc=(0, 1.25, -0.05),
-               rot=(math.radians(90), 0, 0), seg=64)
-    add_bevel(turb, 0.15, 5)
-    cyl(f"{name}_escape_salida", 0.3, 0.5, M["turbina"], body, loc=(0, 1.75, -0.05), rot=(math.radians(90), 0, 0))
-    # placa "HM" naranja en la carcasa central (insignia del canal)
-    box(f"{name}_insignia", (0.3, 0.05, 0.14), M["naranja"], body, loc=(0, 0.42, -0.42), bevel=0.02)
+    # --- Carcasa central -------------------------------------------------------
+    cyl(f"{name}_carcasa_central", 0.4, 0.5, M["grafito"], body, loc=(0, 0.5, 0), rot=(math.radians(90), 0, 0),
+        seg=48, bevel=0.04)
+    cyl(f"{name}_toma_aceite", 0.07, 0.25, M["acero"], body, loc=(0, 0.5, 0.48), seg=12)
+    box(f"{name}_insignia", (0.26, 0.04, 0.12), M["naranja"], body, loc=(0, 0.5, -0.4), bevel=0.02)
+    tube_curve(f"{name}_tubo_aceite", [(0, 0.5, 0.6), (0.3, 0.55, 0.85), (0.75, 0.7, 0.6), (0.9, 0.8, 0.1)],
+               0.04, M["grafito"], body)
 
-    # Cara
-    face = empty(f"{name}_cara", (0, -0.42, 0.05), body)
+    # --- Carcasa de turbina (atrás) ---------------------------------------------
+    tvol, t_out, t_dir = volute(f"{name}_caracol_turbina", M["turbina"], body, rc0=0.56, rc1=0.66, r0=0.12,
+                                r1=0.28, start_deg=-80, outlet_len=0.35, y=1.0, clockwise=False)
+    add_subsurf(tvol, 1)
+    cyl(f"{name}_turbina_cuerpo", 0.64, 0.42, M["turbina"], body, loc=(0, 1.0, 0), rot=(math.radians(90), 0, 0),
+        seg=64, bevel=0.06)
+    # brida de entrada de escape (rectangular, al rojo)
+    box(f"{name}_brida_escape", (0.62, 0.48, 0.1), M["turbina"], body, loc=t_out + Vector((0, 0, 0)),
+        rot=Vector((0, 0, 1)).rotation_difference(t_dir).to_euler(), bevel=0.02)
+    # salida de escape (downpipe) hacia atrás
+    cyl(f"{name}_salida_escape", 0.32, 0.4, M["turbina"], body, loc=(0, 1.38, 0), rot=(math.radians(90), 0, 0), seg=48)
+    torus(f"{name}_salida_escape_aro", 0.33, 0.04, M["acero"], body, loc=(0, 1.58, 0), rot=(math.radians(90), 0, 0))
+
+    # --- Actuador de wastegate (lateral) ----------------------------------------
+    act = empty(f"{name}_actuador_wastegate", (-1.0, 0.35, -0.55), body)
+    cyl(f"{name}_actuador_bote", 0.2, 0.2, M["laton"], act, rot=(0, math.radians(90), 0), seg=40, bevel=0.03)
+    cyl(f"{name}_actuador_tapa", 0.2, 0.06, M["negro"], act, loc=(-0.11, 0, 0), rot=(0, math.radians(90), 0), seg=40)
+    cyl(f"{name}_actuador_varilla", 0.025, 0.65, M["acero"], act, loc=(0.12, 0.38, 0.05),
+        rot=(math.radians(90), 0, math.radians(-18)), seg=12)
+    box(f"{name}_actuador_soporte", (0.05, 0.3, 0.3), M["grafito"], act, loc=(0.16, -0.1, 0.12), bevel=0.01)
+
+    # --- Cara ----------------------------------------------------------------------
+    face = empty(f"{name}_cara", (0, -0.2, 0.0), body)
     eyes = {}
-    for side, x in (("L", 0.3), ("R", -0.3)):
-        er, pr, lr, lid = build_eye(f"{name}_ojo{side}", face, (x, 0, 0.12), 0.2)
+    for side, x in (("L", 0.27), ("R", -0.27)):
+        er, pr, lr, lid = build_eye(f"{name}_ojo{side}", face, (x, -0.06, 0.5), 0.19)
         lid.data.materials.append(M["aluminio"])
         eyes[side] = {"root": er, "pupil": pr, "lid": lr}
-        set_lid(lr, 0.78)  # mirada de suficiencia: párpado algo caído
+        set_lid(lr, 0.78)
     brows = {}
-    for side, x, tilt in (("L", 0.3, -12), ("R", -0.3, 18)):
-        b = box(f"{name}_ceja{side}", (0.3, 0.06, 0.07), M["grafito"], face, loc=(x, -0.04, 0.42),
-                rot=(0, math.radians(tilt), 0), bevel=0.02)
-        brows[side] = b
-    # Sonrisa pícara asimétrica (una comisura más alta)
-    smile = mouth_curve(f"{name}_boca_sonrisa",
-                        [(-0.34, -0.02, -0.2), (-0.15, -0.06, -0.33), (0.1, -0.06, -0.3), (0.3, -0.03, -0.12)],
-                        face, 0.032)
-    grin = mouth_curve(f"{name}_boca_risa",
-                       [(-0.38, -0.02, -0.16), (-0.2, -0.07, -0.38), (0.15, -0.07, -0.37), (0.36, -0.03, -0.1)],
-                       face, 0.05)
-    grin.hide_render = True
-    grin.hide_viewport = True
-    # dientes de la risa (una fila blanca)
-    teeth = box(f"{name}_dientes", (0.42, 0.03, 0.06), M["ojo"], face, loc=(0, -0.06, -0.3), bevel=0.02)
-    teeth.hide_render = True
-    teeth.hide_viewport = True
-    # mejillas/tornillos
-    for side, x in (("L", 0.62), ("R", -0.62)):
-        cyl(f"{name}_tornillo{side}", 0.05, 0.04, M["acero"], face, loc=(x, 0.02, -0.25),
-            rot=(math.radians(90), 0, 0), seg=6)
+    for side, x, tilt in (("L", 0.27, -12), ("R", -0.27, 18)):
+        brows[side] = box(f"{name}_ceja{side}", (0.28, 0.06, 0.07), M["grafito"], face, loc=(x, -0.2, 0.74),
+                          rot=(0, math.radians(tilt), 0), bevel=0.02)
+    # sonrisa pícara: pliegues en las comisuras de la boca de admisión (asimétricos)
+    smile = empty(f"{name}_boca_sonrisa", (0, 0, 0), face)
+    mouth_curve(f"{name}_pliegueL", [(0.5, -0.12, 0.02), (0.6, -0.1, -0.1), (0.58, -0.08, -0.25)], smile, 0.026)
+    mouth_curve(f"{name}_pliegueR", [(-0.48, -0.12, -0.12), (-0.54, -0.1, -0.2), (-0.5, -0.08, -0.3)], smile, 0.022)
+    grin = empty(f"{name}_boca_risa", (0, 0, 0), face)
+    mouth_curve(f"{name}_risaL", [(0.48, -0.12, 0.12), (0.64, -0.1, -0.05), (0.6, -0.08, -0.3)], grin, 0.032)
+    mouth_curve(f"{name}_risaR", [(-0.48, -0.12, 0.12), (-0.64, -0.1, -0.05), (-0.6, -0.08, -0.3)], grin, 0.032)
+    # "dientes": brillo naranja intenso del labio al reír (rig de compatibilidad)
+    teeth = torus(f"{name}_dientes", 0.45, 0.025, M["luz_naranja"], mouth, loc=(0, -0.27, 0),
+                  rot=(math.radians(90), 0, 0))
+    for ob in (teeth,) + tuple(grin.children):
+        ob.hide_render = True
+        ob.hide_viewport = True
 
-    # Gafas de aviador (rig que gira alrededor del centro de la cabeza)
+    # --- Gafas de aviador -------------------------------------------------------
     gog = empty(f"{name}_gafas", (0, 0, 0), body)
-    # correa: anillo horizontal alrededor de la cabeza, por fuera de la voluta
-    torus(f"{name}_correa", 1.0, 0.07, M["cuero"], gog, loc=(0, 0.0, 0.17), scale=(1.24, 0.56, 1.0), mseg=12)
-    for side, x in (("L", 0.3), ("R", -0.3)):
-        torus(f"{name}_aro{side}", 0.21, 0.05, M["laton"], gog, loc=(x, -0.67, 0.17), rot=(math.radians(90), 0, 0))
-        lens = sphere(f"{name}_lente{side}", 0.2, M["ambar_lente"], gog, loc=(x, -0.66, 0.17), scale=(1, 0.3, 1))
-    box(f"{name}_puente", (0.18, 0.06, 0.06), M["laton"], gog, loc=(0, -0.68, 0.17), bevel=0.02)
-    # posición de reposo: gafas subidas sobre la frente
+    torus(f"{name}_correa", 1.0, 0.07, M["cuero"], gog, loc=(0, 0.22, 0.5), scale=(1.2, 0.6, 1.0), mseg=12)
+    for side, x in (("L", 0.27), ("R", -0.27)):
+        torus(f"{name}_aro{side}", 0.2, 0.05, M["laton"], gog, loc=(x, -0.5, 0.5), rot=(math.radians(90), 0, 0))
+        sphere(f"{name}_lente{side}", 0.19, M["ambar_lente"], gog, loc=(x, -0.49, 0.5), scale=(1, 0.3, 1))
+    box(f"{name}_puente", (0.16, 0.06, 0.06), M["laton"], gog, loc=(0, -0.51, 0.5), bevel=0.02)
     set_goggles(gog, up=True)
 
-    # Brazos con guantes blancos
+    # --- Brazos -----------------------------------------------------------------
     arms = {}
-    arms["L"] = build_arm(f"{name}_brazoL", body, (1.08, -0.05, -0.15), side=1, white=True)
-    arms["R"] = build_arm(f"{name}_brazoR", body, (-1.08, -0.05, -0.15), side=-1, white=True)
+    arms["L"] = build_arm(f"{name}_brazoL", body, (1.12, 0.05, -0.2), side=1, white=True)
+    arms["R"] = build_arm(f"{name}_brazoR", body, (-1.12, 0.05, -0.2), side=-1, white=True)
     for side in ("L", "R"):
-        sh = arms[side]["hombro"]
-        sh.rotation_euler = (0, math.radians(-35 if side == "L" else 35), 0)
+        arms[side]["hombro"].rotation_euler = (0, math.radians(-35 if side == "L" else 35), 0)
         arms[side]["codo"].rotation_euler = (math.radians(-40), 0, 0)
 
-    # Sombra de "levitación": el Turbo flota; base de soporte con tubos de aceite
-    stand = empty(f"{name}_base", (0, 0, 0), root)
-    tube_curve(f"{name}_tubo_aceite", [(0, 0.7, 0.95), (0.25, 0.6, 0.55), (0.1, 0.5, 0.2), (0.0, 0.5, 0.05)],
-               0.045, M["grafito"], root).parent = body
-    rig = {
-        "root": root, "cuerpo": body, "rueda": wheel, "gafas": gog, "ojos": eyes, "cejas": brows,
-        "boca_sonrisa": smile, "boca_risa": grin, "dientes": teeth, "brazos": arms, "cara": face,
-    }
-    return rig
+    return {"root": root, "cuerpo": body, "rueda": wheel, "gafas": gog, "ojos": eyes, "cejas": brows,
+            "boca_sonrisa": smile, "boca_risa": grin, "dientes": teeth, "brazos": arms, "cara": face}
 
 
 def set_goggles(gog, up=True, frame=None):
-    """Gafas arriba (sobre la frente) o abajo (sobre los ojos)."""
-    gog.rotation_euler.x = math.radians(-32) if up else 0.0
-    gog.location.z = 0.16 if up else 0.0
+    """Gafas arriba (sobre el caracol, 'frente') o abajo (sobre los ojos)."""
+    gog.rotation_euler.x = math.radians(-25) if up else 0.0
+    gog.location.z = 0.25 if up else 0.0
+    gog.location.y = 0.1 if up else 0.0
     if frame is not None:
         gog.keyframe_insert("rotation_euler", index=0, frame=frame)
-        gog.keyframe_insert("location", index=2, frame=frame)
+        gog.keyframe_insert("location", frame=frame)
 
 
-def show(ob, visible, frame):
-    ob.hide_render = not visible
-    ob.hide_viewport = not visible
-    ob.keyframe_insert("hide_render", frame=frame)
-    ob.keyframe_insert("hide_viewport", frame=frame)
+
+def show(ob, visible, frame=None):
+    """Muestra/oculta un objeto y toda su jerarquía (con keyframe si se da frame)."""
+    for o in [ob] + list(ob.children_recursive):
+        o.hide_render = not visible
+        o.hide_viewport = not visible
+        if frame is not None:
+            o.keyframe_insert("hide_render", frame=frame)
+            o.keyframe_insert("hide_viewport", frame=frame)
 
 
 # ---------------------------------------------------------------------------

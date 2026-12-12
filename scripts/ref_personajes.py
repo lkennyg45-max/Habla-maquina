@@ -35,7 +35,7 @@ def render(sc, path):
 sc = base()
 hm.setup_lighting((0, 0, 1.5))
 t = hm.build_turbo("TURBO", (0, 0, 0))
-t["cuerpo"].rotation_euler.z = math.radians(-18)
+t["cuerpo"].rotation_euler.z = math.radians(-35)
 t["rueda"].rotation_euler.z = math.radians(20)
 hm.camera("CAM", (2.6, -6.2, 2.2), (0, 0, 1.55), lens=50, dof_dist=6.6, fstop=4)
 render(sc, os.path.join(out, "TURBO_ref_34_gafas_arriba.png"))
@@ -45,13 +45,13 @@ sc = base()
 hm.setup_lighting((0, 0, 1.5))
 t = hm.build_turbo("TURBO", (0, 0, 0))
 hm.set_goggles(t["gafas"], up=False)
-for ob in (t["boca_sonrisa"],):
-    ob.hide_render = True
-for ob in (t["boca_risa"], t["dientes"]):
-    ob.hide_render = False
+hm.show(t["boca_sonrisa"], False)
+hm.show(t["boca_risa"], True)
+hm.show(t["dientes"], True)
 arm = t["brazos"]["R"]
 arm["hombro"].rotation_euler = (math.radians(-60), math.radians(70), 0)
 arm["codo"].rotation_euler = (math.radians(-90), 0, 0)
+t["cuerpo"].rotation_euler.z = math.radians(-12)
 hm.camera("CAM", (0, -6.0, 1.7), (0, 0, 1.5), lens=50)
 render(sc, os.path.join(out, "TURBO_ref_frente_gafas_abajo.png"))
 
