@@ -30,7 +30,7 @@ CLIPS = [
     ("e04c01", 336, "escena_04", "EP01_E04_C01_turbo_lag", "656",
      ["1.2:SFX_20_pedal.wav:-1", "1.3:SFX_03_motor_acelerando.wav:-12", "5.6:SFX_04_turbo_spool.wav:-6",
       "9.7:SFX_17_whoosh.wav:-4", "10.0:SFX_14_boing.wav:-6", "10.1:SFX_18_chillido_susto_piston.wav:-12"]),
-    ("e05c01", 288, "escena_05", "EP01_E05_C01_wastegate", "560",
+    ("e05c01v2", 288, "escena_05", "EP01_E05_C01_wastegate", "560",
      ["0:SFX_05_turbina_giro_loop.wav:-12", "6:SFX_05_turbina_giro_loop.wav:-12", "0:SFX_06_flujo_aire.wav:-14",
       "4.2:SFX_09_wastegate_valvula.wav:-2"]),
     ("e06c01", 288, "escena_06", "EP01_E06_C01_blowoff", "656",

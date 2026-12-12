@@ -55,17 +55,17 @@ for f in range(1, N + 1):
     TT["rotor"].keyframe_insert("rotation_euler", index=0, frame=f)
 
 # barra de presión de sobrealimentación
-BAR = hm.empty("BARRA", (-3.3, -1.0, Z0 - 1.6))
-hm.box("barra_marco", (0.36, 0.1, 2.6), hm.ghost("HM_marco", hm.PALETTE["grafito"], alpha=0.45), BAR, loc=(0, 0.05, 1.3))
+BAR = hm.empty("BARRA", (-2.75, -0.5, Z0 - 1.95))
+hm.box("barra_marco", (0.36, 0.1, 1.6), hm.ghost("HM_marco", hm.PALETTE["grafito"], alpha=0.45), BAR, loc=(0, 0.05, 0.8))
 fill_piv = hm.empty("barra_piv", (0, 0, 0.02), BAR)
 fill = hm.box("barra_relleno", (0.28, 0.08, 1.0), hm.principled("HM_relleno", hm.PALETTE["azul_frio"],
               emission=hm.PALETTE["azul_frio"], estrength=2.0), fill_piv, loc=(0, 0, 0.5))
 lim_m = hm.principled("HM_limite", "#FF2E2E", emission="#FF2E2E", estrength=4.0)
-hm.box("barra_limite", (0.5, 0.06, 0.04), lim_m, BAR, loc=(0, -0.02, 2.2))
-hm.text_label("lbl_limite", "LÍMITE", (0.62, -0.05, 2.16), size=0.16, color="#FF6A6A", parent=BAR)
-hm.text_label("lbl_presion", "PRESIÓN", (0, -0.05, -0.3), size=0.18, parent=BAR)
+hm.box("barra_limite", (0.5, 0.06, 0.04), lim_m, BAR, loc=(0, -0.02, 1.35))
+hm.text_label("lbl_limite", "LÍMITE", (0, -0.05, 1.46), size=0.13, color="#FF6A6A", parent=BAR)
+hm.text_label("lbl_presion", "PRESIÓN", (0, -0.05, 1.72), size=0.18, parent=BAR)
 for f in range(1, N + 1):
-    level = 2.18 * C.smooth(C.seg(f, 5, OPEN1 - 6)) ** 0.9
+    level = 1.33 * C.smooth(C.seg(f, 5, OPEN1 - 6)) ** 0.9
     level += 0.03 * math.sin(f * 0.5) * opening(f)
     fill_piv.scale = (1, 1, max(level, 0.001))
     fill_piv.keyframe_insert("scale", index=2, frame=f)
@@ -139,8 +139,8 @@ for i in range(18):
         ob.keyframe_insert("location", frame=f)
 
 labels = [
-    ("WASTEGATE", (hm.T_X - 1.15, -0.6, Z0 - 0.75), hm.PALETTE["naranja"], OPEN0 - 10),
-    ("BYPASS", (hm.T_X - 1.55, -0.6, Z0 - 1.35), hm.PALETTE["ambar"], OPEN1 + 10),
+    ("WASTEGATE", (hm.T_X - 1.0, -0.6, Z0 - 0.75), hm.PALETTE["naranja"], OPEN0 - 10),
+    ("BYPASS", (hm.T_X - 1.1, -0.6, Z0 - 1.45), hm.PALETTE["ambar"], OPEN1 + 10),
     ("ACTUADOR", (hm.T_X + 0.7, -0.6, Z0 - 0.95), "#FFFFFF", 70),
     ("TURBINA", (hm.T_X, -0.6, Z0 + 0.95), "#FFFFFF", 20),
     ("GASES DE ESCAPE", (hm.T_X + 0.9, -0.6, Z0 - 2.05), hm.PALETTE["naranja"], 10),
