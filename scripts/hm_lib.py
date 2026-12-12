@@ -836,3 +836,98 @@ def animate_engine(engine, f_start, f_end, angle_fn):
             rod.rotation_euler.x = -beta
             rod.keyframe_insert("location", frame=f)
             rod.keyframe_insert("rotation_euler", index=0, frame=f)
+
+
+# ---------------------------------------------------------------------------
+# TURBO TÉCNICO EN CORTE (vista "rayos X") — para explicaciones (escenas 03 y 05)
+# Eje del turbo = X. Turbina a la izquierda (x<0), compresor a la derecha (x>0).
+# ---------------------------------------------------------------------------
+T_X = -1.0      # centro de la rueda de turbina
+C_X = 1.0       # centro de la rueda de compresor
+
+
+def ghost(name, color, alpha=0.22, metallic=0.3, rough=0.25, emission=None, estrength=0.0):
+    return principled(name, color, metallic=metallic, rough=rough, alpha=alpha,
+                      emission=emission, estrength=estrength)
+
+
+def text_label(name, body, loc, size=0.22, color="#FFFFFF", parent=None, rot=(math.radians(90), 0, 0)):
+    cu = bpy.data.curves.new(name, "FONT")
+    cu.body = body
+    cu.size = size
+    cu.align_x = "CENTER"
+    cu.extrude = 0.01
+    m = principled(f"{name}_mat", color, emission=color, estrength=3.0)
+    ob = bpy.data.objects.new(name, cu)
+    ob.data.materials.append(m)
+    ob.location = loc
+    ob.rotation_euler = rot
+    return link(ob, parent)
+
+
+def radial_wheel(name, parent, r_hub, r_tip, axial, n, mat, pitch=30, cone_tip=None, direction=1):
+    """Rueda de álabes con eje local X (turbina o compresor)."""
+    w = empty(name, (0, 0, 0), parent)
+    if cone_tip:
+        cone(f"{name}_buje", r_hub, cone_tip, axial * 1.1, mat, w, rot=(0, math.radians(90 * direction), 0), seg=32)
+    else:
+        cyl(f"{name}_buje", r_hub, axial, mat, w, rot=(0, math.radians(90), 0), seg=32)
+    for i in range(n):
+        a = 2 * math.pi * i / n
+        L = r_tip - r_hub * 0.6
+        rc = r_hub * 0.6 + L / 2
+        bl = box(f"{name}_alabe{i}", (axial * 0.9, 0.025, L), mat, w, loc=(0, math.cos(a) * rc, math.sin(a) * rc))
+        bl.rotation_mode = "ZYX"
+        bl.rotation_euler = (a - math.pi / 2, 0, math.radians(pitch))
+    return w
+
+
+def build_turbo_tecnico(name="TT", loc=(0, 0, 1.8), with_wastegate=False):
+    M = mats()
+    root = empty(name, loc)
+    g_turb = ghost(f"{name}_g_turbina", "#3A2A22", alpha=0.25, emission=PALETTE["naranja"], estrength=0.25)
+    g_comp = ghost(f"{name}_g_compresor", "#B8C4D0", alpha=0.18)
+    g_cent = ghost(f"{name}_g_central", PALETTE["grafito"], alpha=0.35)
+    # carcasas (caracoles con eje X: se construyen con eje Y y se giran 90° en Z)
+    tpiv = empty(f"{name}_piv_turbina", (T_X, 0, 0), root)
+    tpiv.rotation_euler = (0, 0, math.radians(90))
+    volute(f"{name}_caracol_turbina", g_turb, tpiv, rc0=0.62, rc1=0.72, r0=0.13, r1=0.3, start_deg=-70,
+           outlet_len=0.5, clockwise=False)
+    cpiv = empty(f"{name}_piv_compresor", (C_X, 0, 0), root)
+    cpiv.rotation_euler = (0, 0, math.radians(90))
+    volute(f"{name}_caracol_compresor", g_comp, cpiv, rc0=0.75, rc1=0.88, r0=0.14, r1=0.34, start_deg=100,
+           outlet_len=0.6)
+    cyl(f"{name}_carcasa_central", 0.36, 1.2, g_cent, root, rot=(0, math.radians(90), 0), seg=48)
+    cyl(f"{name}_admision", 0.44, 0.8, g_comp, root, loc=(C_X + 0.65, 0, 0), rot=(0, math.radians(90), 0), seg=48)
+    cyl(f"{name}_downpipe", 0.36, 1.1, g_turb, root, loc=(T_X - 0.75, 0, 0), rot=(0, math.radians(90), 0), seg=48)
+    # rotor: eje común + ruedas
+    rotor = empty(f"{name}_rotor", (0, 0, 0), root)
+    cyl(f"{name}_eje", 0.05, abs(C_X - T_X) + 0.2, M["acero"], rotor, rot=(0, math.radians(90), 0), seg=16)
+    bronze = principled(f"{name}_bronce", "#B07A3A", metallic=1.0, rough=0.3)
+    for x in (-0.35, 0.35):
+        torus(f"{name}_cojinete{x}", 0.08, 0.035, bronze, root, loc=(x, 0, 0), rot=(0, math.radians(90), 0), mseg=10)
+    tw = radial_wheel(f"{name}_rueda_turbina", rotor, 0.14, 0.5, 0.3, 11,
+                      principled(f"{name}_inconel", "#6E6258", metallic=1.0, rough=0.35), pitch=-25)
+    tw.location.x = T_X
+    cw = radial_wheel(f"{name}_rueda_compresor", rotor, 0.2, 0.58, 0.34, 12, M["aluminio"], pitch=32,
+                      cone_tip=0.06, direction=1)
+    cw.location.x = C_X
+    parts = {"root": root, "rotor": rotor}
+    if with_wastegate:
+        # válvula wastegate: compuerta en la carcasa de turbina que comunica la entrada con el downpipe
+        wg = empty(f"{name}_wastegate_bisagra", (T_X - 0.45, 0.0, -0.55), root)
+        flap = empty(f"{name}_wastegate_compuerta", (0, 0, 0), wg)
+        cyl(f"{name}_wastegate_disco", 0.15, 0.04, M["naranja"], flap, loc=(0.15, 0, 0.0), seg=32)
+        cyl(f"{name}_wastegate_eje", 0.03, 0.3, M["acero"], wg, rot=(math.radians(90), 0, 0), seg=12)
+        act = empty(f"{name}_actuador", (T_X + 0.55, -0.15, -0.55), root)
+        cyl(f"{name}_actuador_bote", 0.22, 0.22, M["laton"], act, rot=(0, math.radians(90), 0), seg=40, bevel=0.03)
+        rod = cyl(f"{name}_actuador_varilla", 0.025, 0.9, M["acero"], act, loc=(-0.5, 0, 0.0),
+                  rot=(0, math.radians(90), 0), seg=8)
+        # conducto de bypass (gases que NO pasan por la turbina)
+        tube_curve(f"{name}_bypass", [(T_X, 0, -1.5), (T_X - 0.3, 0, -1.0), (T_X - 0.45, 0, -0.55), (T_X - 0.9, 0, -0.3),
+                                       (T_X - 1.2, 0, -0.05)], 0.12, g_turb, root)
+        parts.update({"wg_compuerta": flap, "wg_varilla": rod, "actuador": act})
+    # entrada de escape (desde el colector, por abajo) y salida de aire comprimido (arriba)
+    tube_curve(f"{name}_colector", [(T_X, 0, -2.4), (T_X, 0, -1.6), (T_X, 0.05, -0.95)], 0.2, g_turb, root)
+    tube_curve(f"{name}_salida_aire", [(C_X, 0.0, 0.95), (C_X, 0, 1.6), (C_X + 0.4, 0, 2.2)], 0.22, g_comp, root)
+    return parts
