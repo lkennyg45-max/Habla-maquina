@@ -22,7 +22,7 @@
 |---|---|---|---|---|---|
 | EP01_E01_C01_gancho | 01 | N01–N04 | 12,0 s | ✅ render 720p→1080p (+ versión 9:16 con paneo y previo con SFX) | 0,0 `SFX_02_ralenti_loop` · 4,0 `SFX_17_whoosh` + `SFX_05_turbina_giro_loop` · 6,7 `SFX_16_clic_gafas` · 9,0 `SFX_04_turbo_spool` · 10,0 `SFX_15_gulp_piston` · 10,3 `SFX_18_chillido_susto_piston` |
 | EP01_E01_C02_titulo | 01 | N05 | ~5 s | pendiente | `SFX_10_golpe_metalico_a` + `SFX_17_whoosh` |
-| EP01_E02_C01_ciclo4t | 02 | N06–N09 | 16,0 s (bucle perfecto: repetir para cubrir la voz) | en render | 1,0 `SFX_06_flujo_aire` (admisión) · 7,9 `SFX_11_golpe_metalico_b` (combustión) · 11,8 `SFX_09_wastegate_valvula` NO: usar soplido grave del motor (`SFX_02_ralenti_loop`) para el escape |
+| EP01_E02_C01_ciclo4t | 02 | N06–N09 | 16,0 s (bucle perfecto: repetir para cubrir la voz) | ✅ render 720p→1080p (+ 9:16 y previo con SFX) | 1,0 `SFX_06_flujo_aire` (admisión) · 7,9 `SFX_11_golpe_metalico_b` (combustión) · 11,8 `SFX_02_ralenti_loop` (soplido de escape) |
 | EP01_E02_C02_sombra | 02 | N10 | ~10 s | pendiente | — |
 | EP01_E03_C01_entrada | 03 | N11 | ~12 s | pendiente | `SFX_12_golpe_metalico_c` |
 | EP01_E03_C02_corte_turbo | 03 | N11–N13 | ~35 s | pendiente | `SFX_05_turbina_giro_loop`, `SFX_06_flujo_aire` |
