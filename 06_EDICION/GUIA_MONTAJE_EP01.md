@@ -18,6 +18,8 @@
 6. Subtítulos: importa `06_EDICION/EP01_subtitulos_borrador.srt` y ajusta tiempos a tu voz (o usa los subtítulos automáticos de CapCut y corrige términos: *wastegate*, *blow-off*, *turbo lag*).
 
 ## Mapa de clips
+**Estado (12 dic 2026): los 9 clips están renderizados y codificados** en `04_VIDEO/escena_XX/`. La escena 05 se re-renderizó (v2) con la barra de presión dentro de cuadro; la v1 quedó en `escena_05/_v1_barra_fuera/` y no debe usarse.
+
 Todos los clips: 24 fps, render 720p escalado a 1080p, con versión `_9x16` (Shorts) y `_preview_sfx` (con efectos colocados, solo para referencia: en el montaje usa los WAV sueltos de `05_AUDIO/efectos/`).
 
 | # | Clip | Escena | Voz | Duración | Contenido |
@@ -47,4 +49,4 @@ Todos los clips: 24 fps, render 720p escalado a 1080p, con versión `_9x16` (Sho
 ## Shorts 9:16
 - Clip 01 ya exportado en 9:16 con paneo de pistones a Turbo (`CROP_X='656+(990-656)*if(lt(t,4),0,if(gt(t,7.5),1,(1-cos(PI*(t-4)/3.5))/2))'`).
 - Regla general: recorte de 608×1080 escalado a 1080×1920. Los planos de personaje están compuestos para que el Turbo quede en el tercio central.
-- Candidatos: E01_C01 (presentación del Turbo), E03_C03 (pistón sale volando), E06_C01 (PSSSHHH).
+- Candidatos: E01_C01 (presentación del Turbo), E03_C02 (pistón sale volando), E06_C01 (PSSSHHH).
